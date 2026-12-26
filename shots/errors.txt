@@ -1,0 +1,21 @@
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+=== AttributeGraph: cycle detected through attribute 3464656 ===
+=== AttributeGraph: cycle detected through attribute 3465424 ===
+=== AttributeGraph: cycle detected through attribute 3465752 ===
+=== AttributeGraph: cycle detected through attribute 3461832 ===
+=== AttributeGraph: cycle detected through attribute 3457944 ===
+=== AttributeGraph: cycle detected through attribute 3464472 ===
+=== AttributeGraph: cycle detected through attribute 3464656 ===
+=== AttributeGraph: cycle detected through attribute 3465752 ===
+=== AttributeGraph: cycle detected through attribute 6564128 ===
+=== AttributeGraph: cycle detected through attribute 6564128 ===
+=== AttributeGraph: cycle detected through attribute 6564128 ===
+=== AttributeGraph: cycle detected through attribute 6564128 ===
+=== AttributeGraph: cycle detected through attribute 6563608 ===
+=== AttributeGraph: cycle detected through attribute 6563608 ===
+=== AttributeGraph: cycle detected through attribute 6563608 ===
+=== AttributeGraph: cycle detected through attribute 3464656 ===
+=== AttributeGraph: cycle detected through attribute 3464656 ===
+=== AttributeGraph: cycle detected through attribute 3464656 ===
+=== AttributeGraph: cycle detected through attribute 3467008 ===
+=== AttributeGraph: cycle detected through attribute 3467008 ===
