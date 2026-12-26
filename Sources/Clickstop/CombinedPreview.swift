@@ -38,7 +38,7 @@ final class CombinedPreview: ObservableObject {
     private var working: Task<Void, Never>?
 
     /// The long side in pixels. It fills a screen, a photo of 45 megapixels takes a fifth of a second, and the memory stays below half a gigabyte.
-    static let pixels = 2560
+    nonisolated static let pixels = 2560
 
     init(_ items: [CullItem], kind: Kind) {
         // The library has them oldest first, and the filmstrip while shooting newest first.
