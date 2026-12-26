@@ -76,17 +76,11 @@ private struct CommandBar: View, Equatable {
         if let width = place.width(in: box.windowWidth, modes: modes) {
             let isWide = width >= BarPlace.least
             Group {
-                if box.isOpen, box.isInBar, isWide {
-                    BoxEntry(box: box, isInBar: true)
-                } else {
-                    Button { box.toggle() } label: { BarLabel(width: width) }
-                        .buttonStyle(.plain)
-                        .tip("Type what you want: every command in one line", .commandBox)
-                        .accessibilityLabel("Type what you want")
-                }
+                if box.isOpen, box.isInBar, isWide { BoxEntry(box: box, isInBar: true) } else { BarLabel(width: width) }
             }
             .frame(width: width, height: 36)
-            .background { BarSeat(box: box, isWide: isWide) }
+            // Not a button of SwiftUI: with one of this shape, the Mac leaves the whole item out of a new toolbar.
+            .overlay { BarSeat(box: box, isWide: isWide, isTyping: box.isOpen && box.isInBar) }
             .modifier(BarGround(isOpen: box.isOpen))
         }
     }
@@ -108,7 +102,7 @@ private struct BarLabel: View {
         .padding(.leading, 14)
         .padding(.trailing, 9)
         .frame(width: width, height: 36)
-        .contentShape(Capsule())
+        .accessibilityHidden(true)
     }
 }
 
@@ -135,21 +129,33 @@ private struct BarGround: ViewModifier {
     private var rim: some View { Capsule().strokeBorder(Color.accentColor.opacity(isOpen ? 0.7 : 0), lineWidth: 2).allowsHitTesting(false).animation(.easeOut(duration: 0.14), value: isOpen) }
 }
 
-/// Tells the box where the bar is, so that what it offers opens right below, and whether one can type there.
+/// Lies over the bar and takes the click or the touch. It also tells the box where the bar is, so that what it offers opens right
+/// below, and whether one can type there.
 private struct BarSeat: NSViewRepresentable {
     let box: BoxModel
     let isWide: Bool
+    let isTyping: Bool
+    @Environment(\.keys) private var keys
 
     func makeNSView(context: Context) -> SeatView { SeatView(box) }
-    func updateNSView(_ seat: SeatView, context: Context) { seat.isWide = isWide }
+
+    func updateNSView(_ seat: SeatView, context: Context) {
+        (seat.isWide, seat.isTyping) = (isWide, isTyping)
+        let words = "Type what you want: every command in one line"
+        seat.toolTip = isTyping ? nil : keys.shortcut(for: .commandBox).map { "\(words) (\($0.title))" } ?? words
+    }
 
     final class SeatView: NSView {
         private weak var box: BoxModel?
-        var isWide = false { didSet { if isWide != oldValue { box?.barHasMoved() } } }
+        var isWide = false { didSet { if isWide != oldValue { box?.barHasMoved(); window?.invalidateCursorRects(for: self) } } }
+        var isTyping = false { didSet { if isTyping != oldValue { window?.invalidateCursorRects(for: self) } } }
 
         init(_ box: BoxModel) {
             self.box = box
             super.init(frame: .zero)
+            setAccessibilityElement(true)
+            setAccessibilityRole(.button)
+            setAccessibilityLabel("Type what you want")
         }
 
         required init?(coder: NSCoder) { nil }
@@ -159,6 +165,19 @@ private struct BarSeat: NSViewRepresentable {
             // View > Customize Toolbar draws every item once more, in no window that holds a toolbar.
             if window?.holdsToolbar == true { box?.bar = self }
             box?.barHasMoved()
+        }
+
+        /// While someone types, the field below has the pointer.
+        override func hitTest(_ point: NSPoint) -> NSView? { isTyping ? nil : super.hitTest(point) }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        /// Or a click that slips a little would move the window.
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func mouseDown(with event: NSEvent) { box?.toggle() }
+        override func resetCursorRects() { if isWide, !isTyping { addCursorRect(bounds, cursor: .iBeam) } }
+        override func isAccessibilityElement() -> Bool { !isTyping }
+        override func accessibilityPerformPress() -> Bool {
+            box?.toggle()
+            return true
         }
     }
 }
