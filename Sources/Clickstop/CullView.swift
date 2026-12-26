@@ -99,7 +99,7 @@ struct CullTools: ViewModifier {
         ToolbarItemGroup(placement: .primaryAction) {
             Menu("Culling Options", systemImage: "ellipsis.circle") { CullOptions(settings: settings) }
                 .help("Moving on, groups and suggestions")
-            Button { input.run(.export) } label: {
+            Button { _ = input.run(.export) } label: {
                 Text(desk.tally.picked == 0 ? "Export" : desk.tally.picked == 1 ? "Export 1 Pick" : "Export \(desk.tally.picked) Picks").toolbarWords()
             }
                 .prominentInToolbar()
