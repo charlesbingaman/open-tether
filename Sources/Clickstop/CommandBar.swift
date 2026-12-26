@@ -48,7 +48,7 @@ struct CommandBarItem: CustomizableToolbarContent {
     var model: ShootingModel?
 
     var body: some CustomizableToolbarContent {
-        if #available(macOS 26, *), barTry != "c" {
+        if #available(macOS 26, *), !barTry.contains("c") {
             // It has its own glass. The toolbar's would be one piece with that of the shooting modes beside it.
             item.sharedBackgroundVisibility(.hidden)
         } else {
@@ -58,7 +58,7 @@ struct CommandBarItem: CustomizableToolbarContent {
 
     private var item: some CustomizableToolbarContent {
         ToolbarItem(id: "box", placement: .principal) {
-            if barTry == "f" { Text("Plain words in the middle") } else if let model { BarBesideModes(box: box, place: place, model: model) } else { CommandBar(box: box, place: place, modes: 0) }
+            if barTry.contains("s") { CommandBar(box: box, place: place, modes: 0) } else if let model { BarBesideModes(box: box, place: place, model: model) } else { CommandBar(box: box, place: place, modes: 0) }
         }
     }
 }
@@ -83,22 +83,25 @@ private struct CommandBar: View, Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool { a.place == b.place && a.modes == b.modes }
 
     var body: some View {
-        if let width = place.width(in: box.windowWidth, modes: modes) {
-            let isWide = width >= BarPlace.least
-            Group {
-                if box.isOpen, box.isInBar, isWide {
-                    BoxEntry(box: box, isInBar: true)
-                } else {
-                    Button { box.toggle() } label: { BarLabel(width: width) }
-                        .buttonStyle(.plain)
-                        .tip("Type what you want: every command in one line", .commandBox)
-                        .accessibilityLabel("Type what you want")
-                }
-            }
-            .frame(width: width, height: 36)
-            .background { BarSeat(box: box, isWide: isWide) }
-            .modifier(BarGround(isOpen: box.isOpen))
-        }
+        let width = place.width(in: box.windowWidth, modes: modes)
+        let _ = FileHandle.standardError.write(Data("\(barTry) BODY \(place) \(modes) \(box.windowWidth) \(String(describing: width))\n".utf8))
+        if barTry.contains("g") { inside(width ?? 84) } else if let width { inside(width) }
+    }
+
+    @ViewBuilder private func line(_ width: CGFloat) -> some View {
+        if barTry.contains("n") { Text("Words") }
+        else if barTry.contains("h") { BarLabel(width: width) }
+        else if barTry.contains("k") { Button { box.toggle() } label: { BarLabel(width: width) }.tip("Type", .commandBox) }
+        else if barTry.contains("j") { Button { box.toggle() } label: { BarLabel(width: width) }.buttonStyle(.plain) }
+        else { Button { box.toggle() } label: { BarLabel(width: width) }.buttonStyle(.plain).tip("Type", .commandBox).accessibilityLabel("Type what you want") }
+    }
+
+    @ViewBuilder private func inside(_ width: CGFloat) -> some View {
+        let isWide = width >= BarPlace.least
+        let all = Group { if box.isOpen, box.isInBar, isWide { BoxEntry(box: box, isInBar: true) } else { line(width) } }.frame(width: width, height: 36)
+        if barTry.contains("i") { all.modifier(BarGround(isOpen: box.isOpen)) }
+        else if barTry.contains("q") { all }
+        else { all.background { BarSeat(box: box, isWide: isWide) }.modifier(BarGround(isOpen: box.isOpen)) }
     }
 }
 
@@ -113,7 +116,7 @@ private struct BarLabel: View {
                 Text(width >= 330 ? "Type what you want, like f8, ISO 100" : "Type what you want").font(BarSign.font).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 4)
             }
-            CommandKey(command: .commandBox)
+            if !barTry.contains("l") { CommandKey(command: .commandBox) }
         }
         .padding(.leading, 14)
         .padding(.trailing, 9)
@@ -134,7 +137,7 @@ private struct BarGround: ViewModifier {
     let isOpen: Bool
 
     @ViewBuilder func body(content: Content) -> some View {
-        if barTry == "b" { content.background(Color.gray.opacity(0.3), in: Capsule()) } else if #available(macOS 26, *) {
+        if barTry.contains("b") { content.background(Color.gray.opacity(0.3), in: Capsule()) } else if #available(macOS 26, *) {
             content.glassEffect(.regular.interactive(!isOpen), in: Capsule()).overlay { rim }
         } else {
             content.background(Theme.ink.opacity(0.07), in: Capsule()).overlay { rim }
