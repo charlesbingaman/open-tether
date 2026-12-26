@@ -79,7 +79,6 @@ struct MainView: View {
             while input.window?.isVisible != true, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
             try? await Task.sleep(for: .milliseconds(300))
             hasWindow = true
-            for i in 0..<2 { try? await Task.sleep(for: .seconds(7)); dumpBar("\(i)") }
         }
         .onAppear {
             useUndo(undoManager)

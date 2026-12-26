@@ -3,16 +3,6 @@ import CommandBox
 import Shortcuts
 import SwiftUI
 
-let barTry = ProcessInfo.processInfo.environment["BAR_TRY"] ?? "a"
-@MainActor func dumpBar(_ why: String) {
-    for window in NSApp.windows { guard let bar = window.toolbar else { continue }
-        var text = "\(barTry) \(why) window \(window.frame.width)"
-        for item in bar.items { text += "\n   \(item.itemIdentifier.rawValue) visible \(item.isVisible) frame \(item.view.map { "\($0.frame) fit \($0.fittingSize) intrinsic \($0.intrinsicContentSize) in \($0.window != nil)" } ?? "none") prio \(item.visibilityPriority.rawValue)" }
-        text += "\n   centered \(bar.centeredItemIdentifiers.map(\.rawValue))\n"
-        FileHandle.standardError.write(Data(text.utf8))
-    }
-}
-
 /// Where the command bar stands in the title bar. How much room it has there depends on what stands beside it.
 enum BarPlace {
     case shooting, simple, library, culling
@@ -48,7 +38,7 @@ struct CommandBarItem: CustomizableToolbarContent {
     var model: ShootingModel?
 
     var body: some CustomizableToolbarContent {
-        if #available(macOS 26, *), !barTry.contains("c") {
+        if #available(macOS 26, *) {
             // It has its own glass. The toolbar's would be one piece with that of the shooting modes beside it.
             item.sharedBackgroundVisibility(.hidden)
         } else {
@@ -58,7 +48,7 @@ struct CommandBarItem: CustomizableToolbarContent {
 
     private var item: some CustomizableToolbarContent {
         ToolbarItem(id: "box", placement: .principal) {
-            if barTry.contains("s") { CommandBar(box: box, place: place, modes: 0) } else if let model { BarBesideModes(box: box, place: place, model: model) } else { CommandBar(box: box, place: place, modes: 0) }
+            if let model { BarBesideModes(box: box, place: place, model: model) } else { CommandBar(box: box, place: place, modes: 0) }
         }
     }
 }
@@ -83,25 +73,16 @@ private struct CommandBar: View, Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool { a.place == b.place && a.modes == b.modes }
 
     var body: some View {
-        let width = place.width(in: box.windowWidth, modes: modes)
-        let _ = FileHandle.standardError.write(Data("\(barTry) BODY \(place) \(modes) \(box.windowWidth) \(String(describing: width))\n".utf8))
-        if barTry.contains("g") { inside(width ?? 84) } else if let width { inside(width) }
-    }
-
-    @ViewBuilder private func line(_ width: CGFloat) -> some View {
-        if barTry.contains("n") { Text("Words") }
-        else if barTry.contains("h") { BarLabel(width: width) }
-        else if barTry.contains("k") { Button { box.toggle() } label: { BarLabel(width: width) }.tip("Type", .commandBox) }
-        else if barTry.contains("j") { Button { box.toggle() } label: { BarLabel(width: width) }.buttonStyle(.plain) }
-        else { Button { box.toggle() } label: { BarLabel(width: width) }.buttonStyle(.plain).tip("Type", .commandBox).accessibilityLabel("Type what you want") }
-    }
-
-    @ViewBuilder private func inside(_ width: CGFloat) -> some View {
-        let isWide = width >= BarPlace.least
-        let all = Group { if box.isOpen, box.isInBar, isWide { BoxEntry(box: box, isInBar: true) } else { line(width) } }.frame(width: width, height: 36)
-        if barTry.contains("i") { all.modifier(BarGround(isOpen: box.isOpen)) }
-        else if barTry.contains("q") { all }
-        else { all.background { BarSeat(box: box, isWide: isWide) }.modifier(BarGround(isOpen: box.isOpen)) }
+        if let width = place.width(in: box.windowWidth, modes: modes) {
+            let isWide = width >= BarPlace.least
+            Group {
+                if box.isOpen, box.isInBar, isWide { BoxEntry(box: box, isInBar: true) } else { BarLabel(width: width) }
+            }
+            .frame(width: width, height: 36)
+            // Not a button of SwiftUI: with one of this shape, the Mac leaves the whole item out of a new toolbar.
+            .overlay { BarSeat(box: box, isWide: isWide, isTyping: box.isOpen && box.isInBar) }
+            .modifier(BarGround(isOpen: box.isOpen))
+        }
     }
 }
 
@@ -116,12 +97,12 @@ private struct BarLabel: View {
                 Text(width >= 330 ? "Type what you want, like f8, ISO 100" : "Type what you want").font(BarSign.font).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 4)
             }
-            if !barTry.contains("l") { CommandKey(command: .commandBox) }
+            CommandKey(command: .commandBox)
         }
         .padding(.leading, 14)
         .padding(.trailing, 9)
         .frame(width: width, height: 36)
-        .contentShape(Capsule())
+        .accessibilityHidden(true)
     }
 }
 
@@ -137,7 +118,7 @@ private struct BarGround: ViewModifier {
     let isOpen: Bool
 
     @ViewBuilder func body(content: Content) -> some View {
-        if barTry.contains("b") { content.background(Color.gray.opacity(0.3), in: Capsule()) } else if #available(macOS 26, *) {
+        if #available(macOS 26, *) {
             content.glassEffect(.regular.interactive(!isOpen), in: Capsule()).overlay { rim }
         } else {
             content.background(Theme.ink.opacity(0.07), in: Capsule()).overlay { rim }
@@ -148,21 +129,33 @@ private struct BarGround: ViewModifier {
     private var rim: some View { Capsule().strokeBorder(Color.accentColor.opacity(isOpen ? 0.7 : 0), lineWidth: 2).allowsHitTesting(false).animation(.easeOut(duration: 0.14), value: isOpen) }
 }
 
-/// Tells the box where the bar is, so that what it offers opens right below, and whether one can type there.
+/// Lies over the bar and takes the click or the touch. It also tells the box where the bar is, so that what it offers opens right
+/// below, and whether one can type there.
 private struct BarSeat: NSViewRepresentable {
     let box: BoxModel
     let isWide: Bool
+    let isTyping: Bool
+    @Environment(\.keys) private var keys
 
     func makeNSView(context: Context) -> SeatView { SeatView(box) }
-    func updateNSView(_ seat: SeatView, context: Context) { seat.isWide = isWide }
+
+    func updateNSView(_ seat: SeatView, context: Context) {
+        (seat.isWide, seat.isTyping) = (isWide, isTyping)
+        let words = "Type what you want: every command in one line"
+        seat.toolTip = isTyping ? nil : keys.shortcut(for: .commandBox).map { "\(words) (\($0.title))" } ?? words
+    }
 
     final class SeatView: NSView {
         private weak var box: BoxModel?
-        var isWide = false { didSet { if isWide != oldValue { box?.barHasMoved() } } }
+        var isWide = false { didSet { if isWide != oldValue { box?.barHasMoved(); window?.invalidateCursorRects(for: self) } } }
+        var isTyping = false { didSet { if isTyping != oldValue { window?.invalidateCursorRects(for: self) } } }
 
         init(_ box: BoxModel) {
             self.box = box
             super.init(frame: .zero)
+            setAccessibilityElement(true)
+            setAccessibilityRole(.button)
+            setAccessibilityLabel("Type what you want")
         }
 
         required init?(coder: NSCoder) { nil }
@@ -172,8 +165,19 @@ private struct BarSeat: NSViewRepresentable {
             // View > Customize Toolbar draws every item once more, in no window that holds a toolbar.
             if window?.holdsToolbar == true { box?.bar = self }
             box?.barHasMoved()
-            if barTry == "d", let window { Task { try? await Task.sleep(for: .milliseconds(300)); var v: NSView? = self; while let x = v { x.invalidateIntrinsicContentSize(); x.needsLayout = true; v = x.superview }; window.layoutIfNeeded() } }
-            if barTry == "e" { Task { try? await Task.sleep(for: .milliseconds(300)); box?.windowWidth += 20 } }
+        }
+
+        /// While someone types, the field below has the pointer.
+        override func hitTest(_ point: NSPoint) -> NSView? { isTyping ? nil : super.hitTest(point) }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        /// Or a click that slips a little would move the window.
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func mouseDown(with event: NSEvent) { box?.toggle() }
+        override func resetCursorRects() { if isWide, !isTyping { addCursorRect(bounds, cursor: .iBeam) } }
+        override func isAccessibilityElement() -> Bool { !isTyping }
+        override func accessibilityPerformPress() -> Bool {
+            box?.toggle()
+            return true
         }
     }
 }
