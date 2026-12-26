@@ -12,6 +12,8 @@ var targets: [Target] = [
     .target(name: "Wireless", dependencies: ["Cameras", "CanonPTP"]),
     // It works through every pixel. Unoptimized, that would hold up all other tests for minutes.
     .target(name: "LiveTools", swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
+    // The same goes for joining photos.
+    .target(name: "Merging", swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
     .target(name: "Looks"),
     .target(name: "Shoots"),
     .target(name: "ClientPage"),
@@ -27,6 +29,7 @@ var targets: [Target] = [
     .testTarget(name: "CamerasTests", dependencies: ["Cameras", "CanonPTP", "CameraSimulator"]),
     .testTarget(name: "WirelessTests", dependencies: ["Wireless", "CanonPTP", "CameraSimulator"]),
     .testTarget(name: "LiveToolsTests", dependencies: ["LiveTools"]),
+    .testTarget(name: "MergingTests", dependencies: ["Merging"]),
     .testTarget(name: "LooksTests", dependencies: ["Looks"]),
     .testTarget(name: "ClientPageTests", dependencies: ["ClientPage"]),
     .testTarget(name: "ShortcutsTests", dependencies: ["Shortcuts"]),
@@ -45,11 +48,11 @@ products.append(.executable(name: "Clickstop", targets: ["Clickstop"]))
 targets.append(
     .executableTarget(
         name: "Clickstop",
-        dependencies: ["Cameras", "PTP", "CanonPTP", "SonyPTP", "CameraSimulator", "LiveTools", "Looks", "Shoots", "Ingest", "Library", "ClientPage", "Assist", "Shortcuts", "Manual", "Automation", "Wireless"],
+        dependencies: ["Cameras", "PTP", "CanonPTP", "SonyPTP", "CameraSimulator", "LiveTools", "Merging", "Looks", "Shoots", "Ingest", "Library", "ClientPage", "Assist", "Shortcuts", "Manual", "Automation", "Wireless"],
         swiftSettings: [.swiftLanguageMode(.v5)]
     )
 )
-targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "SonyPTP", "CameraSimulator", "Ingest", "Looks", "Shoots", "Shortcuts", "Manual", "Automation", "Wireless"],
+targets.append(.testTarget(name: "ClickstopTests", dependencies: ["Clickstop", "CanonPTP", "SonyPTP", "CameraSimulator", "Ingest", "Merging", "Looks", "Shoots", "Shortcuts", "Manual", "Automation", "Wireless"],
                            swiftSettings: [.swiftLanguageMode(.v5)]))
 #endif
 
