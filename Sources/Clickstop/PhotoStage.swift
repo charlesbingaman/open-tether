@@ -25,7 +25,11 @@ struct PhotoStage: View {
     var body: some View {
         ZStack {
             Theme.photoGround
-            if desk.isComparing {
+            if let combined = desk.combined, let item = desk.current {
+                GeometryReader { space in
+                    CombinedStage(desk: desk, preview: combined, settings: settings, item: item, room: room(for: item, in: space.size), turn: marks.turn(of: item.id))
+                }
+            } else if desk.isComparing {
                 CompareView(desk: desk, zoom: desk.zoom, marks: marks, choices: settings.choices)
                     .padding(.trailing, BarSize.room)
             } else if let item = desk.current {
@@ -43,7 +47,7 @@ struct PhotoStage: View {
         }
         .overlay {
             // Side by side, each photo has its own words.
-            if let item = desk.current, !desk.isComparing, desk.cropping == nil {
+            if let item = desk.current, !desk.isComparing, desk.cropping == nil, desk.combined == nil {
                 GeometryReader { space in
                     // Beside an upright photo, because a face may be right at the top of it. The words of others stand in its middle.
                     let margin = Readouts.margin(of: desk.shape(of: item), in: space.size), isBeside = (margin ?? 0) >= 180
@@ -61,13 +65,17 @@ struct PhotoStage: View {
                 PhotoBar(settings: settings, desk: desk, zoom: desk.zoom, place: place, hasCloseUps: hasCloseUps)
             }
         }
-        .task(id: wish) { await desk.meter.follow(wish) }
+        // The histogram of a combined picture is worked out when it is finished.
+        .background { if let combined = desk.combined { CombinedMeter(desk: desk, preview: combined, settings: settings) } }
+        .task(id: wish) { if desk.combined == nil { await desk.meter.follow(wish) } }
         .overlay {
             GeometryReader { space in
                 VStack(spacing: 10) {
                     if let said = desk.said { SaidLabel(said: said) { marks.undo?.undo() }.transition(.opacity) }
                     if desk.isPickingGray { GrayPrompt(desk: desk) }
-                    if desk.cropping != nil {
+                    if let combined = desk.combined {
+                        CombinedBar(desk: desk, preview: combined)
+                    } else if desk.cropping != nil {
                         CropBar(desk: desk)
                     } else if desk.isDrawing {
                         DrawBar(desk: desk, marks: marks)
@@ -89,6 +97,7 @@ struct PhotoStage: View {
     /// the feet. A wide one has room there anyway, and would only get smaller.
     private func room(for item: CullItem, in space: CGSize) -> ClearRoom {
         let shape = desk.shape(of: item)
+        if desk.combined != nil { return ClearRoom(top: 56, bottom: 80, right: BarSize.room) }
         // Its corners have to be within reach.
         if desk.cropping != nil { return ClearRoom(top: 16, bottom: 84, right: BarSize.room) }
         guard shape.height > shape.width, !desk.isDrawing else { return BarSize.clear }
@@ -450,6 +459,9 @@ private struct CullBar: View {
                 .help(colorTip)
                 .accessibilityLabel("Color label")
                 BarDivider()
+                if let series = desk.series, series.isSure {
+                    BarButton(name: series.kind == .bracket ? "Preview the bracket as HDR" : "Preview the focus stack", symbol: ToolSymbol.combined, command: .combine) { desk.toggleCombined() }
+                }
                 if desk.group(of: current.id).count > 1 {
                     BarButton(name: "Keep this, reject others", symbol: "checkmark.rectangle.stack", command: .keepOnly) { desk.keepOnly() }
                 }
@@ -536,9 +548,11 @@ struct PhotoColumn: View {
     private var hasNotes: Bool { (hasCloseUps && cull.showsCloseUps) || cull.showsDetails }
 
     /// A photo on a card has no place yet where this could be kept.
-    private var showsAdjusting: Bool { cull.showsAdjusting && !desk.isOnCard }
+    private var showsAdjusting: Bool { (cull.showsAdjusting || desk.combined != nil) && !desk.isOnCard }
 
-    private func adjust(_ item: CullItem) -> some View { AdjustCard(desk: desk, marks: desk.marks, item: item) }
+    @ViewBuilder private func adjust(_ item: CullItem) -> some View {
+        if let combined = desk.combined { CombinedCard(preview: combined) } else { AdjustCard(desk: desk, marks: desk.marks, item: item) }
+    }
 
     @ViewBuilder private func onSetCard(_ item: CullItem) -> some View {
         if let onSet { OnSetCard(onSet: onSet, photo: item.id) }

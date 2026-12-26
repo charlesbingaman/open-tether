@@ -217,6 +217,7 @@ struct AppMenus: Commands {
         Divider()
         Button("Zoom", systemImage: "plus.magnifyingglass") { shown.toggleZoom() }.disabled(!actions.isLarge)
         item(.compare, shown.isComparing ? "Stop Comparing" : "Compare", "rectangle.split.2x1")
+        item(.combine, shown.combined == nil ? "Preview as Stack or HDR" : "Stop Previewing", ToolSymbol.combined)
         item(.keepOnly, "Keep This, Reject Others", "checkmark.rectangle.stack")
         Divider()
         item(.draw, shown.isDrawing ? "Stop Drawing" : "Draw on Photo", "pencil.tip.crop.circle")
