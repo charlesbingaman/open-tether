@@ -161,14 +161,24 @@ extension ShootingModel {
         if library.isOpen { return library.isCulling ? .culling : .grid }
         return desk.current == nil ? .live : .photo
     }
+}
 
-    /// Sent when `keyPlace` may be another.
-    var keyPlaceMayChange: AnyPublisher<Void, Never> {
-        importer.objectWillChange.merge(with: importer.cull.objectWillChange, library.shown.objectWillChange)
-            .merge(with: desk.$current.map { _ in })
-            // Those above speak before the change.
+/// Where the main window is, for a view beside it. Speaks only when that changes, and not with every frame of the live view.
+@MainActor
+private final class PlaceFollower: ObservableObject {
+    @Published private(set) var place: KeyPlace
+    private var following: AnyCancellable?
+
+    init(_ model: ShootingModel) {
+        place = model.keyPlace
+        following = model.importer.objectWillChange.merge(with: model.importer.cull.objectWillChange, model.library.shown.objectWillChange)
+            .merge(with: model.desk.$current.map { _ in })
+            // They speak before the change.
             .receive(on: DispatchQueue.main)
-            .eraseToAnyPublisher()
+            .sink { [weak self, weak model] in
+                guard let self, let model, place != model.keyPlace else { return }
+                place = model.keyPlace
+            }
     }
 }
 
@@ -425,14 +435,14 @@ struct ShortcutList: View {
     @ObservedObject var settings: ScreenSettings
     @AppStorage("settingsPane", store: Storage.defaults) private var pane = "Layout"
     @Environment(\.openSettings) private var openSettings
-    @ViewState private var place: KeyPlace
+    @StateObject private var follower: PlaceFollower
     @ViewState private var search = ""
     @ViewState private var isSearching = false
 
     init(model: ShootingModel, settings: ScreenSettings) {
         self.model = model
         self.settings = settings
-        _place = ViewState(initialValue: model.keyPlace)
+        _follower = StateObject(wrappedValue: PlaceFollower(model))
     }
 
     var body: some View {
@@ -468,18 +478,16 @@ struct ShortcutList: View {
             }
             .padding(12)
         }
-        .frame(minWidth: 500, idealWidth: 540, maxWidth: 760, minHeight: 420, idealHeight: 700, maxHeight: .infinity)
+        .frame(minWidth: 580, idealWidth: 600, maxWidth: 760, minHeight: 420, idealHeight: 700, maxHeight: .infinity)
         .searchable(text: $search, isPresented: $isSearching, placement: .toolbar, prompt: "Name or keys")
         .findsPressedKeys($search, settings.keys) { isSearching = true }
-        .onAppear(perform: follow)
-        .onReceive(model.keyPlaceMayChange) { follow() }
     }
 
-    private func follow() { if place != model.keyPlace { place = model.keyPlace } }
+    private var place: KeyPlace { follower.place }
 
     @ViewBuilder private func title(of nearness: KeyNearness) -> some View {
         let words = switch nearness {
-        case .here: (title: "Now: \(place.title)", detail: "These work in what the main window shows.")
+        case .here: (title: "Now: \(place.title)", detail: "These work in the main window now.")
         case .everywhere: (title: "In Every View", detail: "")
         case .elsewhere: (title: "In Other Views", detail: "")
         }
