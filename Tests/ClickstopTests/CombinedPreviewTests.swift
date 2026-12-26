@@ -66,8 +66,8 @@ import Testing
         #expect(preview.title == "HDR preview of 3 photos")
         #expect(preview.findings.map(\.words) == ["Highlights hold", "Shadows hold"])
         // The window is white in the middle exposure, and not here.
-        let single = try #require(Picture(Self.picture(stops: 0))), picture = try #require(preview.picture)
-        func white(_ picture: Picture) -> Int { stride(from: 0.7, to: 0.97, by: 0.01).count { (picture.color(at: CGPoint(x: $0, y: 0.5))?.patch.red ?? 0) > 250 } }
+        let single = try #require(Clickstop.Picture(Self.picture(stops: 0))), picture = try #require(preview.picture)
+        func white(_ picture: Clickstop.Picture) -> Int { stride(from: 0.7, to: 0.97, by: 0.01).count { (picture.color(at: CGPoint(x: $0, y: 0.5))?.patch.red ?? 0) > 250 } }
         #expect(white(single) > 5 && white(picture) < white(single) / 2, "\(white(single)) \(white(picture))")
         // Escape goes back to the photo that was open.
         #expect(desk.stepBack() && desk.combined == nil && desk.current?.name == "P1")

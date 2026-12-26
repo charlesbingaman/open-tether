@@ -7,6 +7,8 @@ public final class Bracket {
         public var burnt = 0.0, blocked = 0.0
         /// The part where something moved. It comes from one photo there.
         public var moved = 0.0
+
+        public init() {}
     }
 
     /// What is lost at each place, on a grid: 1 for white in every photo, 2 for black in every photo, 3 for movement, and else 0.
@@ -193,7 +195,9 @@ public final class Bracket {
             if ghosts.levels[i] > 0.5 { moved += 1 }
         }
         let all = Double(lowest.count)
-        return Check(burnt: Double(burnt) / all, blocked: Double(blocked) / all, moved: Double(moved) / all)
+        var check = Check()
+        (check.burnt, check.blocked, check.moved) = (Double(burnt) / all, Double(blocked) / all, Double(moved) / all)
+        return check
     }
 
     public func map() -> Map? {
