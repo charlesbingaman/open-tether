@@ -492,7 +492,7 @@ struct PhotoColumn: View {
         if let item = desk.current {
             if isRow {
                 HStack(alignment: .top, spacing: Theme.gap) {
-                    if showsAdjusting { scroller { adjust(item) }.frame(maxWidth: 340).background(Theme.panel, in: Self.shape).edged() }
+                    if showsAdjusting { adjust(item).frame(maxWidth: 460, maxHeight: .infinity, alignment: .top).background(Theme.panel, in: Self.shape).edged() }
                     if cull.showsTones { tones(item).frame(maxWidth: cull.showsDetails ? 340 : .infinity) }
                     if cull.showsDetails { scroller { DetailsCard(item: item, isWide: true) }.background(Theme.panel, in: Self.shape).edged() }
                     if hasCloseUps, cull.showsCloseUps { scroller { CloseUps(desk: desk, flaws: flaws, isLow: true) }.frame(maxWidth: 340) }
@@ -538,7 +538,7 @@ struct PhotoColumn: View {
     /// A photo on a card has no place yet where this could be kept.
     private var showsAdjusting: Bool { cull.showsAdjusting && !desk.isOnCard }
 
-    private func adjust(_ item: CullItem) -> some View { AdjustCard(desk: desk, marks: desk.marks, item: item) }
+    private func adjust(_ item: CullItem) -> some View { AdjustCard(desk: desk, marks: desk.marks, item: item, isLow: isRow) }
 
     @ViewBuilder private func onSetCard(_ item: CullItem) -> some View {
         if let onSet { OnSetCard(onSet: onSet, photo: item.id) }
