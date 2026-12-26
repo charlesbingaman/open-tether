@@ -81,7 +81,7 @@ private struct CommandBar: View, Equatable {
             .frame(width: width, height: 36)
             // Not a button of SwiftUI: with one of this shape, the Mac leaves the whole item out of a new toolbar.
             .overlay { BarSeat(box: box, isWide: isWide, isTyping: box.isOpen && box.isInBar) }
-            .modifier(BarGround(isOpen: box.isOpen))
+            .modifier(BarGround(isTyping: box.isOpen && box.isInBar))
         }
     }
 }
@@ -115,18 +115,18 @@ struct BarSign: View {
 }
 
 private struct BarGround: ViewModifier {
-    let isOpen: Bool
+    let isTyping: Bool
 
     @ViewBuilder func body(content: Content) -> some View {
         if #available(macOS 26, *) {
-            content.glassEffect(.regular.interactive(!isOpen), in: Capsule()).overlay { rim }
+            content.glassEffect(.regular.interactive(!isTyping), in: Capsule()).overlay { rim }
         } else {
             content.background(Theme.ink.opacity(0.07), in: Capsule()).overlay { rim }
         }
     }
 
     /// Where the letters go, as the Mac shows it on its own fields.
-    private var rim: some View { Capsule().strokeBorder(Color.accentColor.opacity(isOpen ? 0.7 : 0), lineWidth: 2).allowsHitTesting(false).animation(.easeOut(duration: 0.14), value: isOpen) }
+    private var rim: some View { Capsule().strokeBorder(Color.accentColor.opacity(isTyping ? 0.7 : 0), lineWidth: 2).allowsHitTesting(false).animation(.easeOut(duration: 0.14), value: isTyping) }
 }
 
 /// Lies over the bar and takes the click or the touch. It also tells the box where the bar is, so that what it offers opens right
